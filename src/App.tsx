@@ -20,6 +20,7 @@ import { TimeOffView } from './components/timeoff/TimeOffView'
 import { SettingsView } from './components/settings/SettingsView'
 import { NotifyProvider } from './components/shared/Notify'
 import { useNotify } from './components/shared/notifyContext'
+import { weekStartFor } from './lib/coverage'
 
 type Tab = 'weekly' | 'timeoff' | 'settings'
 type Theme = 'light' | 'dark'
@@ -54,6 +55,7 @@ function AppContent() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [theme, setTheme] = useState<Theme>(initialTheme)
   const [storageWarningDismissed, setStorageWarningDismissed] = useState(false)
+  const [weekAnchor, setWeekAnchor] = useState(() => weekStartFor(new Date()))
   const { saveError } = useAppData()
   const { notify } = useNotify()
   const pageCopy = PAGE_COPY[tab]
@@ -170,7 +172,7 @@ function AppContent() {
               <p className="app-subhead truncate">Work hours tracker</p>
             </div>
 
-            {tab === 'weekly' && <HeaderWeekMetrics />}
+            {tab === 'weekly' && <HeaderWeekMetrics anchor={weekAnchor} />}
 
             <span
               className="chip chip-accent max-w-[11rem] shrink-0 truncate sm:max-w-none"
@@ -227,7 +229,7 @@ function AppContent() {
         )}
 
         <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 py-4 sm:px-6 sm:py-6 lg:px-8">
-          {tab === 'weekly' && <WeeklyView />}
+          {tab === 'weekly' && <WeeklyView anchor={weekAnchor} setAnchor={setWeekAnchor} />}
           {tab === 'timeoff' && <TimeOffView />}
           {tab === 'settings' && <SettingsView />}
         </main>

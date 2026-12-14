@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useAppData } from '../../context/useAppData'
 import { computeWeekStats, weekStartFor } from '../../lib/coverage'
 import { addDays, formatWorkWeekRangeLabel, parseISODate, toISODate } from '../../lib/date'
@@ -7,11 +7,16 @@ import { useNow } from '../../hooks/useNow'
 import { DayCard } from './DayCard'
 import { WeekSummary } from './WeekSummary'
 
-export function WeeklyView() {
+export function WeeklyView({
+  anchor,
+  setAnchor,
+}: {
+  anchor: Date
+  setAnchor: React.Dispatch<React.SetStateAction<Date>>
+}) {
   const { sessions, settings, timeOff } = useAppData()
   const now = useNow()
   const todayISO = toISODate(new Date(now))
-  const [anchor, setAnchor] = useState(() => weekStartFor(new Date(now)))
 
   const week = useMemo(
     () => computeWeekStats(anchor, sessions, settings, todayISO, now, timeOff),

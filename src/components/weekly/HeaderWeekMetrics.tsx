@@ -2,19 +2,18 @@ import { useMemo } from 'react'
 import { AlertCircle, Flame } from 'lucide-react'
 import { useAppData } from '../../context/useAppData'
 import { useNow } from '../../hooks/useNow'
-import { computeWeekCoverBalance, computeWeekStats, weekStartFor } from '../../lib/coverage'
+import { computeWeekCoverBalance, computeWeekStats } from '../../lib/coverage'
 import { formatDurationMs, toISODate } from '../../lib/date'
 
-export function HeaderWeekMetrics() {
+export function HeaderWeekMetrics({ anchor }: { anchor: Date }) {
   const { sessions, settings, timeOff } = useAppData()
   const now = useNow()
   const todayISO = toISODate(new Date(now))
 
   const { toCoverMs, overtimeMs } = useMemo(() => {
-    const anchor = weekStartFor(new Date(now))
     const week = computeWeekStats(anchor, sessions, settings, todayISO, now, timeOff)
     return computeWeekCoverBalance(week, todayISO)
-  }, [sessions, settings, timeOff, todayISO, now])
+  }, [anchor, sessions, settings, timeOff, todayISO, now])
 
   const toCoverLabel = toCoverMs > 0 ? formatDurationMs(toCoverMs) : '0m'
   const overtimeLabel = overtimeMs > 0 ? `+${formatDurationMs(overtimeMs)}` : '0m'
