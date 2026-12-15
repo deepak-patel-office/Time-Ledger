@@ -333,6 +333,59 @@ export function computeDailyCheckoutFromCheckIn(
   return openSession.checkIn + remaining
 }
 
+/** Total worked time if the user ends the day at `exitAtMs` (caps/closes open sessions at exit). */
+export function computeWorkedMsAtExit(
+  date: ISODate,
+  sessions: Session[],
+  exitAtMs: number,
+): number {
+  const daySessions = sessions
+    .filter((s) => s.date === date)
+    .sort((a, b) => a.checkIn - b.checkIn)
+
+  let total = 0
+  for (const session of daySessions) {
+    if (exitAtMs <= session.checkIn) continue
+    const end =
+      session.checkOut == null ? exitAtMs : Math.min(session.checkOut, exitAtMs)
+    total += Math.max(0, end - session.checkIn)
+  }
+  return total
+}
+
+export function computeProjectedDayBalanceAtExit(
+  stats: Pick<DayStats, 'date' | 'targetMs'>,
+  sessions: Session[],
+  exitAtMs: number,
+): { projectedWorkedMs: number; projectedDeltaMs: number } {
+  const projectedWorkedMs = computeWorkedMsAtExit(stats.date, sessions, exitAtMs)
+  const projectedDeltaMs = projectedWorkedMs - stats.targetMs
+  return { projectedWorkedMs, projectedDeltaMs }
+}
+
+/** Planned exit vs week-adjusted checkout (positive → extra overtime for the week). */
+export function computeWeekMarginAtExit(
+  todayISO: ISODate,
+  sessions: Session[],
+  settings: Settings,
+  now: number,
+  timeOff: TimeOffEntry[],
+  exitAtMs: number,
+): { marginMs: number; weekCheckoutAt: number } | null {
+  const recommendation = computeRecommendedCheckout(
+    todayISO,
+    sessions,
+    settings,
+    now,
+    timeOff,
+  )
+  if (!recommendation) return null
+  return {
+    marginMs: exitAtMs - recommendation.checkoutAt,
+    weekCheckoutAt: recommendation.checkoutAt,
+  }
+}
+
 export function weekStartFor(date: Date): Date {
   return startOfWeek(date);
 }

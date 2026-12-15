@@ -23,6 +23,7 @@ import { TimeOffReasonModal } from '../timeoff/TimeOffReasonModal'
 import { QuickCheckControls } from './QuickCheckControls'
 import { DayStatusMenu } from './DayStatusMenu'
 import { SessionForm } from './SessionForm'
+import { canUseExitPlanner, ExitPlannerModal, ExitPlannerTrigger } from './ExitTimeCalculator'
 import { useNotify } from '../shared/notifyContext'
 
 function timeOffLabel(type: TimeOffType): string {
@@ -47,6 +48,7 @@ export function DayCard({
   const [pendingMark, setPendingMark] = useState<TimeOffType | null>(null)
   const [resumeHalfDayAfterSession, setResumeHalfDayAfterSession] = useState(false)
   const [editingReason, setEditingReason] = useState(false)
+  const [exitPlannerOpen, setExitPlannerOpen] = useState(false)
   const todayISO = toISODate(new Date(now))
 
   const daySessions = sessions
@@ -79,6 +81,7 @@ export function DayCard({
   const actionsBlocked = isFutureDay || priorDaysBlocked || openSessionBlocksDay
   const blockMessages = getPriorWorkBlockMessages(stats.date, sessions, settings, timeOff)
   const showCompletionWarning = isToday && canTrackTime && blockMessages.length > 0
+  const exitPlannerAvailable = isToday && canUseExitPlanner(stats.date, openSession, canTrackTime, stats.targetMs)
 
   function applyTimeOff(type: TimeOffType, reason: string) {
     const result = setTimeOff({
@@ -182,7 +185,7 @@ export function DayCard({
       <div>
         {/* Header - Compact & Clean */}
         <div className="mb-3 flex flex-col gap-2 border-b border-[var(--border)] pb-2.5">
-          <div className="flex items-center gap-2">
+          <div className="flex w-full items-center gap-2">
             <Calendar className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
             <h3 className="app-heading whitespace-nowrap text-[0.9375rem]">
               {formatDayLabel(parseISODate(stats.date))}
@@ -192,6 +195,9 @@ export function DayCard({
                 <Sparkles />
                 Today
               </span>
+            )}
+            {exitPlannerAvailable && (
+              <ExitPlannerTrigger onClick={() => setExitPlannerOpen(true)} />
             )}
           </div>
 
@@ -421,6 +427,20 @@ export function DayCard({
           initialReason={stats.timeOff.note ?? ''}
           onClose={() => setEditingReason(false)}
           onConfirm={saveReason}
+        />
+      )}
+
+      {exitPlannerOpen && exitPlannerAvailable && (
+        <ExitPlannerModal
+          key={openSession?.checkIn ?? 'none'}
+          onClose={() => setExitPlannerOpen(false)}
+          stats={stats}
+          sessions={sessions}
+          now={now}
+          openSession={openSession}
+          dailyTargetHours={settings.dailyTargetHours}
+          settings={settings}
+          timeOff={timeOff}
         />
       )}
 

@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   computeDayStats,
   computeMonthStats,
+  computeProjectedDayBalanceAtExit,
   computeRecommendedCheckout,
+  computeWeekMarginAtExit,
   computeWeekBalanceThrough,
   computeWeekCoverBalance,
   computeWeekStats,
+  computeWorkedMsAtExit,
   weekStartFor,
 } from './coverage'
 import { DEFAULT_SETTINGS, type Session, type TimeOffEntry } from '../types'
@@ -83,6 +86,29 @@ describe('weekly balance boundaries', () => {
     // Need 9h30 today → checkout 6:30 PM
     expect(recommendation?.remainingMs).toBe(8.5 * 60 * 60 * 1000)
     expect(recommendation?.checkoutAt).toBe(new Date(2026, 6, 14, 18, 30).getTime())
+  })
+
+  it('measures planned exit against week-adjusted checkout', () => {
+    const tuesday = '2026-07-14'
+    const now = new Date(2026, 6, 14, 10).getTime()
+    const sessions: Session[] = [
+      {
+        id: 'monday',
+        date: '2026-07-13',
+        checkIn: new Date(2026, 6, 13, 9).getTime(),
+        checkOut: new Date(2026, 6, 13, 17, 30).getTime(),
+      },
+      { id: 'open-tuesday', date: tuesday, checkIn: new Date(2026, 6, 14, 9).getTime(), checkOut: null },
+    ]
+    const checkoutAt = computeRecommendedCheckout(tuesday, sessions, DEFAULT_SETTINGS, now)!.checkoutAt
+    const tenMin = 10 * 60 * 1000
+
+    expect(
+      computeWeekMarginAtExit(tuesday, sessions, DEFAULT_SETTINGS, now, [], checkoutAt - tenMin)?.marginMs,
+    ).toBe(-tenMin)
+    expect(
+      computeWeekMarginAtExit(tuesday, sessions, DEFAULT_SETTINGS, now, [], checkoutAt + tenMin)?.marginMs,
+    ).toBe(tenMin)
   })
 
   it('pulls checkout earlier when prior days have overtime', () => {
@@ -270,5 +296,46 @@ describe('computeWeekCoverBalance', () => {
     expect(mon?.isWorkday).toBe(true)
     expect(computeWeekCoverBalance(week, tuesday).toCoverMs).toBe(0)
     expect(computeWeekCoverBalance(week, tuesday).overtimeMs).toBe(0)
+  })
+})
+
+describe('exit time projection', () => {
+  const date = '2026-08-04'
+  const y = 2026
+  const m = 7
+  const d = 4
+
+  it('sums completed sessions capped at exit', () => {
+    const sessions: Session[] = [
+      {
+        id: '1',
+        date,
+        checkIn: new Date(y, m, d, 9).getTime(),
+        checkOut: new Date(y, m, d, 13).getTime(),
+      },
+    ]
+    const exit = new Date(y, m, d, 18).getTime()
+    expect(computeWorkedMsAtExit(date, sessions, exit)).toBe(4 * 60 * 60 * 1000)
+    const early = new Date(y, m, d, 11).getTime()
+    expect(computeWorkedMsAtExit(date, sessions, early)).toBe(2 * 60 * 60 * 1000)
+  })
+
+  it('closes an open session at exit', () => {
+    const sessions: Session[] = [
+      {
+        id: 'open',
+        date,
+        checkIn: new Date(y, m, d, 9).getTime(),
+        checkOut: null,
+      },
+    ]
+    const exit = new Date(y, m, d, 18).getTime()
+    expect(computeWorkedMsAtExit(date, sessions, exit)).toBe(9 * 60 * 60 * 1000)
+    const { projectedDeltaMs } = computeProjectedDayBalanceAtExit(
+      { date, targetMs: 9 * 60 * 60 * 1000 },
+      sessions,
+      exit,
+    )
+    expect(projectedDeltaMs).toBe(0)
   })
 })
