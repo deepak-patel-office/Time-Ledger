@@ -4,6 +4,7 @@ import {
   computeDailyCheckoutFromCheckIn,
   computeRecommendedCheckout,
   computeWeekMarginAtExit,
+  earliestCheckInMs,
 } from '../../lib/coverage'
 import { combineDateAndTime, formatDurationMs, toTimeInputValue } from '../../lib/date'
 import type { DayStats, ISODate, Session, Settings, TimeOffEntry } from '../../types'
@@ -64,11 +65,23 @@ function ExitPlannerForm({
     defaultExitValue(stats, sessions, now, openSession, dailyTargetHours, settings, timeOff),
   )
 
-  const projection = useMemo(() => {
-    if (!ready) return null
+  const { projection, exitBeforeCheckIn, invalidExitTime } = useMemo(() => {
+    if (!ready) {
+      return { projection: null, exitBeforeCheckIn: false, invalidExitTime: false }
+    }
     const exitAtMs = combineDateAndTime(stats.date, exitTime)
-    if (exitAtMs == null) return null
-    return computeWeekMarginAtExit(stats.date, sessions, settings, now, timeOff, exitAtMs)
+    if (exitAtMs == null) {
+      return { projection: null, exitBeforeCheckIn: false, invalidExitTime: true }
+    }
+    const checkInMs = earliestCheckInMs(stats.date, sessions)
+    if (checkInMs != null && exitAtMs < checkInMs) {
+      return { projection: null, exitBeforeCheckIn: true, invalidExitTime: false }
+    }
+    return {
+      projection: computeWeekMarginAtExit(stats.date, sessions, settings, now, timeOff, exitAtMs),
+      exitBeforeCheckIn: false,
+      invalidExitTime: false,
+    }
   }, [exitTime, now, ready, sessions, settings, stats.date, timeOff])
 
   if (!ready) {
@@ -84,11 +97,13 @@ function ExitPlannerForm({
   }
 
   const outcome =
-    exitTime && combineDateAndTime(stats.date, exitTime) == null
+    invalidExitTime
       ? { text: 'Enter a valid time', tone: 'muted' as const }
-      : projection == null
-        ? { text: 'Could not compute week balance', tone: 'muted' as const }
-        : projection.marginMs > 0
+      : exitBeforeCheckIn
+        ? { text: "You can't exit before your check-in time.", tone: 'error' as const }
+        : projection == null
+          ? { text: 'Could not compute week balance', tone: 'muted' as const }
+          : projection.marginMs > 0
           ? {
               text: `${formatDurationMs(projection.marginMs)} overtime`,
               tone: 'good' as const,
@@ -98,7 +113,7 @@ function ExitPlannerForm({
                 text: `${formatDurationMs(-projection.marginMs)} to cover`,
                 tone: 'warn' as const,
               }
-            : { text: 'On target for the week', tone: 'muted' as const }
+            : { text: formatDurationMs(0), tone: 'muted' as const }
 
   return (
     <div className="space-y-4">
@@ -122,15 +137,21 @@ function ExitPlannerForm({
 
       <div
         className={`rounded-[var(--radius)] border p-3 ${
-          outcome.tone === 'good' ? 'tone-good' : outcome.tone === 'warn' ? 'tone-warn' : 'app-tile'
+          outcome.tone === 'good'
+            ? 'tone-good'
+            : outcome.tone === 'warn'
+              ? 'tone-warn'
+              : outcome.tone === 'error'
+                ? 'tone-warn'
+                : 'app-tile'
         }`}
       >
-        <p className="app-label">If you leave at this time</p>
+        <p className="app-label">You have</p>
         <p
           className={`mt-1 text-lg font-bold ${
             outcome.tone === 'good'
               ? 'text-[var(--good)]'
-              : outcome.tone === 'warn'
+              : outcome.tone === 'warn' || outcome.tone === 'error'
                 ? 'text-[var(--warn)]'
                 : 'text-[var(--text)]'
           }`}

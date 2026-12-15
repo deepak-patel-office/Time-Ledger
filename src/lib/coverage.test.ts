@@ -9,6 +9,7 @@ import {
   computeWeekCoverBalance,
   computeWeekStats,
   computeWorkedMsAtExit,
+  earliestCheckInMs,
   weekStartFor,
 } from './coverage'
 import { DEFAULT_SETTINGS, type Session, type TimeOffEntry } from '../types'
@@ -296,6 +297,27 @@ describe('computeWeekCoverBalance', () => {
     expect(mon?.isWorkday).toBe(true)
     expect(computeWeekCoverBalance(week, tuesday).toCoverMs).toBe(0)
     expect(computeWeekCoverBalance(week, tuesday).overtimeMs).toBe(0)
+  })
+})
+
+describe('earliestCheckInMs', () => {
+  it('returns the first check-in on that date', () => {
+    const date = '2026-08-04'
+    const sessions: Session[] = [
+      {
+        id: 'late',
+        date,
+        checkIn: new Date(2026, 7, 4, 10).getTime(),
+        checkOut: new Date(2026, 7, 4, 12).getTime(),
+      },
+      {
+        id: 'early',
+        date,
+        checkIn: new Date(2026, 7, 4, 9).getTime(),
+        checkOut: null,
+      },
+    ]
+    expect(earliestCheckInMs(date, sessions)).toBe(new Date(2026, 7, 4, 9).getTime())
   })
 })
 

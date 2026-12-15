@@ -333,6 +333,12 @@ export function computeDailyCheckoutFromCheckIn(
   return openSession.checkIn + remaining
 }
 
+export function earliestCheckInMs(date: ISODate, sessions: Session[]): number | null {
+  const daySessions = sessions.filter((s) => s.date === date)
+  if (daySessions.length === 0) return null
+  return Math.min(...daySessions.map((s) => s.checkIn))
+}
+
 /** Total worked time if the user ends the day at `exitAtMs` (caps/closes open sessions at exit). */
 export function computeWorkedMsAtExit(
   date: ISODate,
